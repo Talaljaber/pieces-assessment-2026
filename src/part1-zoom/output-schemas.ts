@@ -105,9 +105,9 @@ const meetingFields: OutputSchema['fields'] = [
 
   // --- Settings ---
   {
-    // `settings` carries 23 keys. Naming it without `children` would make the renderer
-    // drill all 23 generically — worse than omitting it. So it is described explicitly
-    // and narrowed to the settings a flow would realistically read back.
+    // `settings` carries 21 keys. Naming it without `children` would make the renderer
+    // drill all 21 generically — worse than omitting it. So it is described explicitly
+    // and narrowed to the 10 settings a flow would realistically read back.
     key: 'settings',
     label: 'Settings',
     children: [

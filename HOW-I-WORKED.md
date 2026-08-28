@@ -30,9 +30,9 @@ is the real work:
 - Dropped `h323_password` / `pstn_password` / `encrypted_password` — encoded
   restatements of the same passcode. Three near-duplicate secrets in the data
   selector is noise; the canonical `password` is kept.
-- `settings` carries 23 keys. Naming it *without* `children` would make the renderer
-  drill all 23 generically — worse than omitting it entirely. So it is described
-  explicitly and narrowed to the ~10 settings a flow would realistically read back
+- `settings` carries 21 keys. Naming it *without* `children` would make the renderer
+  drill all 21 generically — worse than omitting it entirely. So it is described
+  explicitly and narrowed to the 10 settings a flow would realistically read back
   (video, waiting room, join-before-host, recording, auth, encryption).
 
 **Two calls worth flagging:**
