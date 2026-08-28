@@ -1,5 +1,6 @@
 import { createAction, Property } from '../ap/framework.js';
 import { HttpMethod, AuthenticationType, httpClient } from '../ap/http.js';
+import { zoomCreateMeetingOutputSchema } from './output-schemas.js';
 
 // Vendored from packages/pieces/community/zoom (the real piece), lightly trimmed.
 
@@ -43,12 +44,7 @@ export const zoomCreateMeeting = createAction({
     idempotent: false,
   },
 
-  // ============================================================
-  // PART 1 — YOUR TASK: replace `undefined` with a real OutputSchema.
-  // POST /users/me/meetings returns the same meeting object shape as
-  // fixtures/meeting.json (a created meeting includes start_url too).
-  // ============================================================
-  outputSchema: undefined,
+  outputSchema: zoomCreateMeetingOutputSchema,
 
   props: {
     topic: Property.ShortText({

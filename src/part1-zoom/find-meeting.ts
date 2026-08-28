@@ -1,5 +1,6 @@
 import { createAction, Property } from '../ap/framework.js';
 import { HttpMethod, AuthenticationType, httpClient } from '../ap/http.js';
+import { zoomFindMeetingOutputSchema } from './output-schemas.js';
 
 // Vendored from packages/pieces/community/zoom (the real piece). The meeting_id
 // dropdown was simplified to a text prop for this standalone exercise.
@@ -16,12 +17,7 @@ export const zoomFindMeeting = createAction({
     idempotent: true,
   },
 
-  // ============================================================
-  // PART 1 — YOUR TASK: replace `undefined` with a real OutputSchema
-  // describing the response in fixtures/meeting.json (the shape returned
-  // by run() below — GET https://api.zoom.us/v2/meetings/{id}).
-  // ============================================================
-  outputSchema: undefined,
+  outputSchema: zoomFindMeetingOutputSchema,
 
   props: {
     meeting_id: Property.ShortText({
