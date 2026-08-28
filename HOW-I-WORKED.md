@@ -145,12 +145,22 @@ checked, not one:
   mandated adversarial review of the coverage map, done with evidence rather than a
   doc read — it exists because that review rejected 5 of 40 maps in the real waves.
 
-**What the live run could not prove.** The test site's default software workflow has
-no conditional transitions, so all four transitions came back `isAvailable: true`
-and `includeUnavailableTransitions` returned an identical list. The flag is wired
-correctly and sent only when set, but its *effect* is unverified — it would need a
-workflow with a permission-gated transition. Recording this rather than implying the
-flag was proven.
+**Proving the mode prop, not just wiring it.** A first run could not distinguish the
+two modes, because a default workflow has no blocked transitions — both returned the
+same four. Rather than ship "wired but unverified", I added a *"Restrict who can move
+a work item"* rule to the `Any status → Done` transition, restricted to a role I am
+not in, and re-ran:
+
+| mode | count | Done |
+|---|---|---|
+| default | 3 | absent |
+| `includeUnavailableTransitions: true` | 4 | present, `isAvailable: false` |
+
+That is the whole contract in one diff. It also confirms two things that were
+inferences until then: `isAvailable` genuinely varies rather than being a constant
+`true`, and the default correctly hides transitions the caller would fail on — which
+is why the default is the safe one for an agent and the flag is opt-in for
+diagnosis.
 
 **Deliberately out of scope**, per the README's "no version bumps, no monorepo
 build": the OAuth-scope-expansion check (Jira Cloud is basic auth, so it does not
