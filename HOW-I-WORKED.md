@@ -204,3 +204,59 @@ not throw on non-2xx, unlike `@activepieces/pieces-common`. So `run()` checks
 be returned as though it were a successful transitions list. On transplant, the real
 client's throwing behaviour makes this a `try/catch`, which is how the piece's other
 actions are written.
+
+---
+
+## Part 3 — YouTube step-settings UI
+
+**The rule that shaped the whole design.** `property-ui-selection.md` §4: *"Only
+ungrouped props honour `advanced: true` — members of `tabs` and `section` groups are
+always essential; the flag is ignored on them."* So a prop cannot be both grouped and
+advanced — grouping an advanced prop silently promotes it back into the first-run
+form. The three `section` groups therefore hold **exactly** the essential form, and
+all 19 advanced props stay ungrouped. `section` is also the only display that keeps an
+Advanced section at all: one `builder` or `footer` group would disable it form-wide
+and neutralise every flag.
+
+**The seven essentials, and the test I used.** Does the first-run form answer the
+question the action exists to answer — *what am I searching for, what kind of thing,
+sorted how, how many, how recent?* Everything else refines a search that already
+works.
+
+| section | props |
+|---|---|
+| **Search** | `query` (full width), `type` + `order` (half each) |
+| **Results** | `maxResults` + `safeSearch` |
+| **Published** | `publishedAfter` + `publishedBefore` |
+
+Two calls worth defending:
+
+- **`type` is essential** even though it is optional. Nine props are video-only and
+  `run()` throws if any is set without it. Rather than trust that reading, I checked
+  live: YouTube returns **HTTP 400** for `videoDuration` with `type=channel`. The
+  guard mirrors a real API constraint, so the prop that satisfies it belongs in front
+  of the user, not behind a collapsed section.
+- **`channelId` is advanced despite being genuinely useful.** It takes an opaque
+  channel ID this form cannot help you obtain, and the first anti-pattern in both
+  guides is making users type opaque IDs. A first-run form should not require
+  homework. It gets a `placeholder` so the format is at least obvious.
+
+**`width: 'half'` only inside sections.** §3 says it takes effect nowhere else, so
+applying it to ungrouped props would be dead metadata. Six half-width fields, all
+inside groups, all in natural pairs.
+
+**Scope note.** Eight props shipped with no `description` at all. Filling those is
+beyond the three bullets the brief lists, but the `ux-guidelines.md` checklist —
+a named resource for this part — requires *"every prop has a description explaining
+what it is and how to find it"*, so they are written to teach rather than restate the
+label. No prop name, type, or `run()` line was touched.
+
+**Verification.** All 7 repo tests green. Beyond them, an adversarial pass for the
+failures that are silent at runtime and invisible to those tests: a prop both grouped
+and advanced (ignored flag), `advanced` on a required prop, `width: 'half'` outside a
+section, an `icon` outside the §5 allow-list (anything else "renders nothing"), and a
+`builder`/`footer` group coexisting with advanced props. Clean. Then live against the
+YouTube Data API: `query` alone returns 25 results, all seven essentials together
+return results, an advanced prop refines rather than enables, and the video-only
+constraint rejects as expected. **The essential form is sufficient, and nothing in
+Advanced is secretly required.**
