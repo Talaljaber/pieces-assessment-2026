@@ -9,38 +9,13 @@
 
 ## 1. HOW I WORKED — the PR description
 
-**Approach.** Read each part's vendored guide before touching its code; small
-commits; treated the structural tests as the floor, not the target. Each part had one
-claim its own tests could not reach, so I closed all three against live APIs: created
-and read back a real Zoom meeting to prove `create` and `find` return the same
-resource (they do — the only differing keys are ones the curation already drops);
-added a Jira workflow restriction until `includeUnavailableTransitions` genuinely
-changed the response (3 transitions vs 4, with `isAvailable: false`); and ran a real
-`search.list` using only the essential props to prove the short form stands alone.
+**Approach.** Read each part's guide before touching its code; small commits; treated the tests as the floor, not the target. Each part had one claim its own tests could not reach, so I closed all three live: created and read back a real Zoom meeting (`create` and `find` do return the same resource); added a Jira workflow rule until `includeUnavailableTransitions` actually changed the response (3 transitions vs 4); ran a real `search.list` with only the essential props.
 
-**Tools.** Claude Code for exploration, drafting and review; throwaway verification
-scripts kept outside the repo; and the shipped Activepieces source as precedent
-whenever a rule was ambiguous. I can explain every line.
+**Tools.** Claude Code for exploration, drafting and review; throwaway verification scripts kept outside the repo; shipped Activepieces source as precedent wherever a rule was ambiguous. I can explain every line.
 
-**Part 2 — coverage map.** One rule rather than a wishlist: for each existing action,
-list the opaque IDs it needs, then ask whether anything on the surface produces them.
-Five do not exist anywhere — `projectId`, `issueTypeId`, `assigneeId`, `transitionId`,
-`commentId` — giving five atomics; `get_issue` needs a key `search_issues` already
-returns, so no hole. I implemented `list_issue_transitions` because it is the only one
-that cannot be looked up *anywhere*: transition ids are per-issue **and**
-per-workflow-state, and upstream's `transition_issue` sources it from a refresher
-dropdown agents cannot drive. Upstream independently ships two of my other four, and
-still has no `list-issue-transitions`.
+**Part 2 — coverage map.** One rule, not a wishlist: for each action list the opaque IDs it needs, then ask what produces them. Five have no producer anywhere — `projectId`, `issueTypeId`, `assigneeId`, `transitionId`, `commentId` — so five atomics; `get_issue` needs a key `search_issues` already returns, so no hole. I built `list_issue_transitions` because its ID cannot be looked up *anywhere*: transition ids are per-issue **and** per-workflow-state, and upstream sources it from a refresher dropdown agents cannot drive. Upstream independently ships two of my other four, and still has none of this one.
 
-**Part 3 — essential props.** Kept the seven that answer what the action exists to
-answer: what to search for (`query`), what kind (`type`), sorted how (`order`), how
-many (`maxResults`), how strictly filtered (`safeSearch`), how recent
-(`publishedAfter`/`publishedBefore`). Everything else refines a search that already
-works. `type` stays essential because YouTube itself returns 400 for a video-only
-filter without it (verified live). `channelId` goes to Advanced despite being useful:
-it needs an opaque ID the form cannot help you obtain. Note that `advanced: true` is
-ignored on `section` members, so the groups hold exactly the essential form and all
-19 advanced props stay ungrouped.
+**Part 3 — essential props.** The seven that answer what the action exists to answer: `query`, `type`, `order`, `maxResults`, `safeSearch`, `publishedAfter`/`publishedBefore`. Everything else refines a search that already works. `type` stays essential because YouTube returns 400 for a video-only filter without it (verified live); `channelId` is Advanced despite being useful, since it needs an opaque ID the form cannot supply. `advanced: true` is ignored on `section` members, so the groups hold exactly the essential form and all 19 advanced props stay ungrouped.
 
 ---
 
