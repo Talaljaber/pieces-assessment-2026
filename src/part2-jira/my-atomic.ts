@@ -98,7 +98,7 @@ export const coverageMap: CoverageMapEntry[] = [
     kind: 'demote',
     name: 'markdown_to_jira_format',
     rationale:
-      'Not the atomics demotion gate (no atomic in this map covers it) — this is the separate audience rule in ai-metadata-guide.md, which reserves audience: human for generic data transforms and flow control the agent does natively. The action makes no API call at all: an LLM can convert Markdown to Jira markup itself without a tool call, so keeping it on the agent surface is pure clutter.',
+      'Not the atomics demotion gate (no atomic in this map covers it) — this is the separate audience rule in ai-metadata-guide.md, which reserves audience: human for generic data transforms and flow control the agent does natively. The action makes no API call at all: an LLM can convert Markdown to Jira markup itself without a tool call, so keeping it on the agent surface spends agent context on a tool it does not need. Checked against upstream, which currently ships this action as audience: both — but per RUBRIC.md that value comes from the bulk curation pass, which wrote both on every action and explicitly deferred human exceptions to a separate codemod driven by ai_irrelevant_actions.csv, so it reflects a default rather than a judgement that agents need it. The honest counter-argument: upstream converts to ADF JSON rather than wiki markup, and a deterministic converter is more reliable than an LLM emitting a structured schema by hand — if this action produced ADF I would leave it on the agent surface. On the wiki-markup transform described here, I demote.',
   },
   {
     kind: 'skip',
@@ -157,11 +157,15 @@ export const myAtomic = createAction({
   name: 'list_issue_transitions',
   // Convention: classification goes immediately after name.
   classification: 'READ',
-  // READ, not SEARCH — arguable, but the guide's split is about *how* data is
-  // addressed (by id vs by query). This call takes a required issueIdOrKey and
-  // returns that one issue's fixed set of workflow transitions; there is no
-  // query and no enumeration over multiple issues, so it reads as READ rather
-  // than SEARCH even though the result is a list.
+  // READ, not SEARCH. The guide's split is about *how* data is addressed (by id
+  // vs by query), and the shipped gmail atomics — the pilot the phase-3 skill
+  // names as its canonical reference — draw exactly that line:
+  //   gmail_get_thread    READ    required thread_id, returns a COLLECTION of messages
+  //   gmail_get_label     READ    required label_id
+  //   gmail_list_drafts   SEARCH  no required id, optional query
+  //   gmail_list_labels   SEARCH  no props, enumerates the whole mailbox
+  // So a required id means READ even when the result is a list. That is this
+  // action exactly: one required issueIdOrKey returning that issue's transitions.
   displayName: 'List Issue Transitions',
   description: 'Lists the workflow transitions currently available for a specific Jira issue.',
   audience: 'ai',

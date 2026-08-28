@@ -81,17 +81,56 @@ action — is not merely awkward for an agent but uncallable. Highest severity f
 API each action calls rather than its name. Two are worth defending: `transition_issue`
 is WRITE not DESTRUCTIVE because a status change is recoverable by transitioning
 back, and `markdown_to_jira_format` is READ under the explicit rule that pure
-in-flow transforms are READ. The atomic itself is READ rather than SEARCH — the
-guide's split is *how you address data*, and this takes a required issue id and
-returns that issue's fixed workflow state. Arguable, so the reasoning is a code
-comment rather than an unexplained choice.
+in-flow transforms are READ.
 
-**The one demotion.** `markdown_to_jira_format` → `'human'`. This is deliberately
-*not* the atomics demotion gate ("only if your atomics fully cover its agent-relevant
-intents") — none of my atomics touch it. It is the separate audience rule reserving
-`'human'` for "generic data transforms the agent does natively". The action makes no
-API call; an LLM converts Markdown to Jira markup without a tool call. Everything
-else is skipped, per the skill's "when in doubt, don't".
+The atomic itself is READ rather than SEARCH. The guide's split is *how you address
+data*, and rather than argue it from the rule alone I checked the shipped Gmail
+atomics the phase-3 skill names as its canonical reference — they draw exactly that
+line:
+
+| shipped action | classification | addressing |
+|---|---|---|
+| `gmail_get_thread` | READ | required `thread_id`, returns a **collection** of messages |
+| `gmail_get_label` | READ | required `label_id` |
+| `gmail_list_drafts` | SEARCH | no required id, optional query |
+| `gmail_list_labels` | SEARCH | no props, enumerates the whole mailbox |
+
+A required id means READ even when the result is a list — `gmail_get_thread` is our
+exact shape. So this is precedent, not preference.
+
+**Checked against the real piece.** Three things I could only learn by reading
+upstream `jira-cloud`, and all three sharpened the work:
+
+- **`transition_issue` takes `transitionId: issueStatusIdProp('Transition', true)`** —
+  a refresher dropdown. The framework reference states that "agents can't drive
+  refresher dropdowns, which is the whole reason these variants exist." The gap I
+  built for is real in the shipped code, not just in the exercise's framing.
+- **Upstream already ships `find-user.ts` and `list-issue-comments.ts`** — two of my
+  five mapped gaps, reached independently by the maintainers. Good corroboration
+  that the ID-resolution method finds holes real people also decided were worth
+  filling. It ships **no** `list-issue-transitions`, so the one I implemented is
+  still genuinely open.
+- **`jira-cloud` has no `classification` field on any action yet**, which is exactly
+  why the assessment asks for the audit — this piece has not had the pass.
+
+**The one demotion, and the case against it.** `markdown_to_jira_format` → `'human'`.
+This is deliberately *not* the atomics demotion gate ("only if your atomics fully
+cover its agent-relevant intents") — none of my atomics touch it. It is the separate
+audience rule reserving `'human'` for "generic data transforms the agent does
+natively". The action makes no API call; an LLM converts Markdown to Jira markup
+without a tool call.
+
+I checked this one against upstream too, and upstream currently ships it as
+`audience: 'both'`. Per `RUBRIC.md` that is a bulk-pass default rather than a
+judgement — the curation pass wrote `'both'` on every action and explicitly deferred
+`'human'` exceptions to a separate codemod driven by `ai_irrelevant_actions.csv`. The
+genuine counter-argument is different: upstream's version converts to **ADF JSON**,
+not wiki markup, and a deterministic converter beats an LLM emitting a structured
+schema by hand. If this action produced ADF I would leave it agent-visible. On the
+wiki-markup transform the exercise describes, I demote — and the rationale in the map
+says so, counter-argument included, rather than presenting it as obvious.
+
+Everything else is skipped, per the skill's "when in doubt, don't".
 
 **Live verification.** Ran against a real Jira Cloud site, and two things were
 checked, not one:
