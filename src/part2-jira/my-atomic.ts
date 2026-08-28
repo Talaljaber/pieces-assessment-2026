@@ -1,4 +1,5 @@
 import { createAction, Property } from '../ap/framework.js';
+import { HttpMethod, httpClient } from '../ap/http.js';
 
 /**
  * PART 2 — step 2 of 2: give the agent a tool it's missing.
@@ -124,18 +125,134 @@ export const coverageMap: CoverageMapEntry[] = [
  * `Authorization: Basic base64(email + ':' + apiToken)`.
  * (Free test site: https://www.atlassian.com/software/jira/free)
  */
+type JiraAuth = {
+  instanceUrl: string;
+  email: string;
+  apiToken: string;
+};
+
+/** Shape of one transition in Jira's `GET .../transitions` response. */
+type JiraTransition = {
+  id: string;
+  name: string;
+  isAvailable?: boolean;
+  hasScreen?: boolean;
+  to?: {
+    id?: string;
+    name?: string;
+    statusCategory?: {
+      key?: string;
+    };
+  };
+};
+
+/** Jira wraps the transitions array in an envelope — never return this raw. */
+type JiraTransitionsResponse = {
+  expand?: string;
+  transitions?: JiraTransition[];
+};
+
 export const myAtomic = createAction({
-  name: 'todo_rename_me', // TODO (task B)
-  displayName: 'TODO',
-  description: 'TODO',
+  name: 'list_issue_transitions',
+  // Convention: classification goes immediately after name.
+  classification: 'READ',
+  // READ, not SEARCH — arguable, but the guide's split is about *how* data is
+  // addressed (by id vs by query). This call takes a required issueIdOrKey and
+  // returns that one issue's fixed set of workflow transitions; there is no
+  // query and no enumeration over multiple issues, so it reads as READ rather
+  // than SEARCH even though the result is a list.
+  displayName: 'List Issue Transitions',
+  description: 'Lists the workflow transitions currently available for a specific Jira issue.',
   audience: 'ai',
-  // classification: TODO
-  // aiMetadata: TODO
+  aiMetadata: {
+    // Deliberately does NOT restate the human `description` above (the RUBRIC's
+    // first "do not"): that one answers "what is this" in a builder dropdown,
+    // this one answers "when should I pick this". The second clause names the
+    // include-unavailable mode, since the RUBRIC requires a materially different
+    // mode of operation to be named or the agent never learns the option exists.
+    description:
+      'Resolves the workflow moves a specific Jira issue can make from its current status, together with the transition id each one requires; by default only transitions the caller may execute are returned, with an option to include blocked ones for diagnosis. Call it before Transition Issue, whose transition id is per-issue and workflow-state-dependent and so cannot be guessed, looked up elsewhere, or reused across issues. Read-only and idempotent.',
+    idempotent: true,
+  },
   props: {
-    // TODO — narrow, single-purpose, every prop described
+    issueIdOrKey: Property.ShortText({
+      displayName: 'Issue ID or Key',
+      description:
+        'The issue to list transitions for (e.g. "PROJ-123"). Obtain from Search Issues or Get Issue.',
+      required: true,
+    }),
+    includeUnavailableTransitions: Property.Checkbox({
+      displayName: 'Include Unavailable Transitions',
+      description:
+        'When enabled, also returns transitions the current user cannot execute (e.g. blocked by conditions or permissions). Useful for diagnosing why an expected status is unreachable.',
+      required: false,
+      defaultValue: false,
+    }),
   },
   async run(context) {
-    // TODO — call the real endpoint; return flat, well-shaped output
-    throw new Error('not implemented');
+    const auth = context.auth as JiraAuth;
+    const { issueIdOrKey, includeUnavailableTransitions } = context.propsValue as {
+      issueIdOrKey: string;
+      includeUnavailableTransitions?: boolean;
+    };
+
+    const baseUrl = auth.instanceUrl.replace(/\/+$/, '');
+    const authHeader = `Basic ${Buffer.from(`${auth.email}:${auth.apiToken}`).toString('base64')}`;
+
+    const queryParams: Record<string, string> = {};
+    if (includeUnavailableTransitions) {
+      queryParams['includeUnavailableTransitions'] = 'true';
+    }
+
+    const result = await httpClient.sendRequest<JiraTransitionsResponse>({
+      method: HttpMethod.GET,
+      url: `${baseUrl}/rest/api/3/issue/${encodeURIComponent(issueIdOrKey)}/transitions`,
+      headers: {
+        Authorization: authHeader,
+      },
+      queryParams,
+    });
+
+    // The shim in ap/http.ts does NOT throw on a non-2xx response (unlike the
+    // real @activepieces/pieces-common httpClient, which throws) — it just
+    // returns { status, body }. So every non-2xx status has to be checked
+    // explicitly here, or a 401/403/404/429 would silently fall through and
+    // get returned (or mis-parsed) as if it were a successful transitions list.
+    if (result.status === 401) {
+      throw new Error('Jira authentication failed (401): check the email and API token.');
+    }
+    if (result.status === 403) {
+      throw new Error('Jira denied permission (403): the account cannot browse this issue.');
+    }
+    if (result.status === 404) {
+      throw new Error(
+        `Jira returned 404 for issue "${issueIdOrKey}": Jira conflates "no such issue" with "no browse permission" on this endpoint, so either the issue does not exist or the account lacks access to it.`,
+      );
+    }
+    if (result.status === 429) {
+      throw new Error('Jira rate limit exceeded (429): retry after a delay.');
+    }
+    if (result.status < 200 || result.status >= 300) {
+      throw new Error(`Jira request failed with status ${result.status}.`);
+    }
+
+    // Never return Jira's raw { expand, transitions } envelope — flatten it,
+    // and flatten each transition's nested to.statusCategory too.
+    const rawTransitions = result.body.transitions ?? [];
+    const transitions = rawTransitions.map((t) => ({
+      id: t.id,
+      name: t.name,
+      toStatusId: t.to?.id ?? null,
+      toStatusName: t.to?.name ?? null,
+      toStatusCategory: t.to?.statusCategory?.key ?? null,
+      isAvailable: t.isAvailable ?? true,
+      hasScreen: t.hasScreen ?? false,
+    }));
+
+    return {
+      issueIdOrKey,
+      count: transitions.length,
+      transitions,
+    };
   },
 });
