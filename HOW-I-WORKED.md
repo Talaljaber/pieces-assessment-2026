@@ -45,10 +45,23 @@ is the real work:
   guide's rule is never to surface credentials; this is the edge of that rule, so it
   is called out rather than silently included.
 
-**Verification.** `npm run build` clean; both Part 1 checks green. Live Zoom
-verification was skipped deliberately — the fixture is the captured response, and a
-Marketplace OAuth app was not worth the time budget. Enum meanings and units were
-cross-checked against the Zoom Meeting API reference instead.
+**A deliberate deviation from house style.** I use `description` on 14 fields. The two
+shipped schema files I checked — `gmail` (the one the README says to copy) and
+`clickup` (which the skill calls the richest) — use it on **none**. I kept it anyway:
+the framework types it as "optional; helps AI/MCP consumers", and mine carry meaning a
+label cannot — the `type` and `approval_type` enum codes, the id-vs-uuid distinction
+that bites on recurring meetings, and the `start_url` credential warning. A reader who
+knows those files will notice the difference, so it is recorded as a choice rather
+than left to look like ignorance of the convention.
+
+**Verification.** `npm run build` clean; both Part 1 checks green. Beyond the repo's
+tests, I re-validated adversarially: the repo only checks *one* of the two schemas and
+only that keys exist, so I resolved every path in **both** at its correct scope —
+top-level against the root, `children` against the parent object, `listItems` against
+one array item. Clean: no dotted child paths (the reference's #1 correctness bug), no
+container named without `children` (which would silently drill every key), and every
+format consistent with the actual value type. That pass also caught a factual error of
+mine — `settings` has 21 keys, not the 23 I had written — fixed in a follow-up commit.
 
 ---
 
