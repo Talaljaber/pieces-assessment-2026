@@ -49,3 +49,78 @@ is the real work:
 verification was skipped deliberately — the fixture is the captured response, and a
 Marketplace OAuth app was not worth the time budget. Enum meanings and units were
 cross-checked against the Zoom Meeting API reference instead.
+
+---
+
+## Part 2 — Jira agent atomics
+
+**The audit method.** Rather than brainstorming nice-to-have actions, I applied one
+rule: *for every existing action, list the opaque IDs it requires as input, then ask
+whether anything on the surface can produce that ID.* Every unobtainable ID is a
+coverage hole, because these IDs come from dropdowns in the visual builder — an
+agent has nothing to click. Five holes fell out, and they generated the map:
+
+| existing action | unobtainable input | atomic |
+|---|---|---|
+| `create_issue` | `projectId` | `find_project_by_name` |
+| `create_issue` | `issueTypeId` | `list_project_issue_types` |
+| `assign_issue` | `assigneeId` | `find_user_by_name` |
+| `transition_issue` | `transitionId` | `list_issue_transitions` |
+| `delete_issue_comment` | `commentId` | `list_issue_comments` |
+
+`get_issue` needs an issue key, but `search_issues` already produces one — no hole,
+which is what makes the method a test rather than a wishlist.
+
+**Why I built `list_issue_transitions` of the five.** It is the only hole where the
+missing ID cannot be looked up *anywhere*, even by a human with the docs open: Jira
+transition ids are per-issue *and* per-workflow-state. The other four resolve IDs
+that are at least stable per project or per user. So `transition_issue` — a shipped
+action — is not merely awkward for an agent but uncallable. Highest severity first.
+
+**Classification calls.** All nine follow the guide's precedence table, read from the
+API each action calls rather than its name. Two are worth defending: `transition_issue`
+is WRITE not DESTRUCTIVE because a status change is recoverable by transitioning
+back, and `markdown_to_jira_format` is READ under the explicit rule that pure
+in-flow transforms are READ. The atomic itself is READ rather than SEARCH — the
+guide's split is *how you address data*, and this takes a required issue id and
+returns that issue's fixed workflow state. Arguable, so the reasoning is a code
+comment rather than an unexplained choice.
+
+**The one demotion.** `markdown_to_jira_format` → `'human'`. This is deliberately
+*not* the atomics demotion gate ("only if your atomics fully cover its agent-relevant
+intents") — none of my atomics touch it. It is the separate audience rule reserving
+`'human'` for "generic data transforms the agent does natively". The action makes no
+API call; an LLM converts Markdown to Jira markup without a tool call. Everything
+else is skipped, per the skill's "when in doubt, don't".
+
+**Live verification.** Ran against a real Jira Cloud site, and two things were
+checked, not one:
+
+- The atomic itself, four ways — the normal path, the include-unavailable flag, a
+  nonexistent issue (confirming the 404 message), and a raw `fetch` of the vendor
+  body so the mapped output could be diffed against what Jira actually sent. The
+  skill's warning is that a call can return 200 while shipping the wrong body, so
+  reading the payload matters more than the status.
+- **All five mapped endpoints**, swept for a 2xx *and* the presence of every field
+  name the map claims an atomic would read. All five passed. This is the skill's
+  mandated adversarial review of the coverage map, done with evidence rather than a
+  doc read — it exists because that review rejected 5 of 40 maps in the real waves.
+
+**What the live run could not prove.** The test site's default software workflow has
+no conditional transitions, so all four transitions came back `isAvailable: true`
+and `includeUnavailableTransitions` returned an identical list. The flag is wired
+correctly and sent only when set, but its *effect* is unverified — it would need a
+workflow with a permission-gated transition. Recording this rather than implying the
+flag was proven.
+
+**Deliberately out of scope**, per the README's "no version bumps, no monorepo
+build": the OAuth-scope-expansion check (Jira Cloud is basic auth, so it does not
+apply), the `package.json` patch bump, `minimumSupportedRelease`, and `src/index.ts`
+registration — that happens at transplant time.
+
+**One deliberate difference from the real piece.** This repo's `httpClient` shim does
+not throw on non-2xx, unlike `@activepieces/pieces-common`. So `run()` checks
+`result.status` explicitly for 401/403/404/429 — without that, an error body would
+be returned as though it were a successful transitions list. On transplant, the real
+client's throwing behaviour makes this a `try/catch`, which is how the piece's other
+actions are written.
