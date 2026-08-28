@@ -1,5 +1,6 @@
 import { createAction, Property } from '../ap/framework.js';
 import { HttpMethod, httpClient } from '../ap/http.js';
+import { listIssueTransitionsOutputSchema } from './output-schemas.js';
 
 /**
  * PART 2 — step 2 of 2: give the agent a tool it's missing.
@@ -174,6 +175,8 @@ export const myAtomic = createAction({
       'Resolves the workflow moves a specific Jira issue can make from its current status, together with the transition id each one requires; by default only transitions the caller may execute are returned, with an option to include blocked ones for diagnosis. Call it before Transition Issue, whose transition id is per-issue and workflow-state-dependent and so cannot be guessed, looked up elsewhere, or reused across issues. Read-only and idempotent.',
     idempotent: true,
   },
+  // Authored from the live captured run, per the skill's "never a guessed shape".
+  outputSchema: listIssueTransitionsOutputSchema,
   props: {
     issueIdOrKey: Property.ShortText({
       displayName: 'Issue ID or Key',
