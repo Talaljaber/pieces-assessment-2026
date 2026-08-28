@@ -1,16 +1,53 @@
 # How I worked
 
-Working notes, written as I go. This is the source for the HOW-I-WORKED section of
-the PR description — kept tight on purpose.
-
-**Approach across all three parts:** read the vendored guide for a part before
-touching its code, work on a branch with small commits, and treat the structural
-tests as the floor rather than the target. AI assistance (Claude Code) was used for
-exploration, drafting, and review; every decision below is one I can defend line by
-line, and the judgment calls are documented at the point of the code rather than
-buried here.
+> **This file stays in the assessment repo — it is not part of the PR.** The brief
+> says not to touch anything outside the three pieces, so nothing here is
+> transplanted. Part 1 is the PR description, verbatim; Part 2 is the long-form
+> working notes behind it.
 
 ---
+
+## 1. HOW I WORKED — the PR description
+
+**Approach.** Read each part's vendored guide before touching its code; small
+commits; treated the structural tests as the floor, not the target. Each part had one
+claim its own tests could not reach, so I closed all three against live APIs: created
+and read back a real Zoom meeting to prove `create` and `find` return the same
+resource (they do — the only differing keys are ones the curation already drops);
+added a Jira workflow restriction until `includeUnavailableTransitions` genuinely
+changed the response (3 transitions vs 4, with `isAvailable: false`); and ran a real
+`search.list` using only the essential props to prove the short form stands alone.
+
+**Tools.** Claude Code for exploration, drafting and review; throwaway verification
+scripts kept outside the repo; and the shipped Activepieces source as precedent
+whenever a rule was ambiguous. I can explain every line.
+
+**Part 2 — coverage map.** One rule rather than a wishlist: for each existing action,
+list the opaque IDs it needs, then ask whether anything on the surface produces them.
+Five do not exist anywhere — `projectId`, `issueTypeId`, `assigneeId`, `transitionId`,
+`commentId` — giving five atomics; `get_issue` needs a key `search_issues` already
+returns, so no hole. I implemented `list_issue_transitions` because it is the only one
+that cannot be looked up *anywhere*: transition ids are per-issue **and**
+per-workflow-state, and upstream's `transition_issue` sources it from a refresher
+dropdown agents cannot drive. Upstream independently ships two of my other four, and
+still has no `list-issue-transitions`.
+
+**Part 3 — essential props.** Kept the seven that answer what the action exists to
+answer: what to search for (`query`), what kind (`type`), sorted how (`order`), how
+many (`maxResults`), how strictly filtered (`safeSearch`), how recent
+(`publishedAfter`/`publishedBefore`). Everything else refines a search that already
+works. `type` stays essential because YouTube itself returns 400 for a video-only
+filter without it (verified live). `channelId` goes to Advanced despite being useful:
+it needs an opaque ID the form cannot help you obtain. Note that `advanced: true` is
+ignored on `section` members, so the groups hold exactly the essential form and all
+19 advanced props stay ungrouped.
+
+---
+
+## 2. Working notes
+
+Long-form reasoning behind the above — the judgment calls, what each live run
+established, and what was deliberately left out of scope.
 
 ## Part 1 — Zoom `outputSchema`
 
