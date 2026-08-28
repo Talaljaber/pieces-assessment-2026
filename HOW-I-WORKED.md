@@ -63,6 +63,24 @@ container named without `children` (which would silently drill every key), and e
 format consistent with the actual value type. That pass also caught a factual error of
 mine — `settings` has 21 keys, not the 23 I had written — fixed in a follow-up commit.
 
+**Proving the shared field set against live Zoom.** The design rests on one claim the
+repo cannot test: that `create-meeting` and `find-meeting` return the *same* meeting
+resource, which is why both schemas share one `meetingFields` const. The repo's
+fixture check only validates `find-meeting`, so a divergent POST body would leave
+`create-meeting`'s schema quietly wrong. I built a Server-to-Server OAuth app, created
+a real meeting through the vendored action, read it back through the other, and
+diffed:
+
+| | keys unique to it |
+|---|---|
+| create `201` body | none at root; `authentication_option`, `authentication_name`, `authentication_domains` under `settings` |
+| find `200` body | `assistant_id` |
+
+Every one of those is a field the curation already drops, so **no described field is
+absent from either payload**, and both schemas resolve every path against their own
+live body. The shared field set is verified rather than assumed. The test meeting was
+deleted afterwards — the skill's rule about not leaving artefacts on a real account.
+
 ---
 
 ## Part 2 — Jira agent atomics
